@@ -1,0 +1,394 @@
+C51 COMPILER V9.54   MAIN                                                                  03/08/2026 00:07:16 PAGE 1   
+
+
+C51 COMPILER V9.54, COMPILATION OF MODULE MAIN
+OBJECT MODULE PLACED IN .\Objects\main.obj
+COMPILER INVOKED BY: D:\review\keilarmmdk\C51\BIN\C51.EXE main.c OPTIMIZE(8,SPEED) BROWSE DEBUG OBJECTEXTEND PRINT(.\Lis
+                    -tings\main.lst) TABS(2) OBJECT(.\Objects\main.obj)
+
+line level    source
+
+   1          #include <STC12C5A60S2.H>
+   2          #include <onewire.h>
+   3          #include <ds1302.h>
+   4          
+   5           
+   6          sbit R3=P3^2;
+   7          sbit R4=P3^3;
+   8          sbit C3=P3^5;
+   9          sbit C4=P3^4;
+  10          sbit L3=P0^2;
+  11          sbit L2=P0^1;
+  12          sbit L1=P0^0;
+  13           
+  14          unsigned char j=0;
+  15          unsigned char l=0;
+  16          unsigned char m=0;
+  17          unsigned int temp;
+  18          unsigned char k=0;
+  19          unsigned char time1=0;
+  20          unsigned char time2=0;
+  21          unsigned char time3=0;
+  22          unsigned char canshu=23;
+  23          unsigned char sec=20;
+  24          unsigned char min=53;
+  25          unsigned char hour=23;
+  26          unsigned char mode=0;
+  27          unsigned char count=0;
+  28          unsigned char flag=0;
+  29          unsigned char state=0x00;
+  30          unsigned char state_led=0x00;
+  31           
+  32          void display(unsigned char m);
+  33          void Init_DS1302_Param();
+  34          void read();
+  35          void Read_DS1302_Time();
+  36          void way();
+  37           
+  38          unsigned char SMGnodot[10]=
+  39                        {0xc0,0xf9,0xa4,0xb0,0x99,0x92,
+  40                         0x82,0xf8,0x80,0x90};
+  41           
+  42          unsigned char SMGdot[10]=
+  43                         {0x40,0x79,0x24,0x30,0x19,0x12,0x02,0x78,0x00,0x10};
+  44                         
+  45          unsigned char code WRITE_RTC_ADDR[7] = {0x80, 0x82, 0x84, 0x86, 0x88, 0x8a, 0x8c};
+  46          unsigned char TIME[7] = {0x50, 0x59, 0x22, 0x23, 0x02, 0x24, 0x20};
+  47                                       
+  48          void InitHC138(unsigned char n)
+  49          {
+  50   1          switch(n)
+  51   1          {
+  52   2              case 4:
+  53   2                  P2=(P2&0x1f)|0x80;
+  54   2                  break;
+C51 COMPILER V9.54   MAIN                                                                  03/08/2026 00:07:16 PAGE 2   
+
+  55   2              case 5:
+  56   2                  P2=(P2&0x1f)|0xa0;
+  57   2                  break;
+  58   2              case 6:
+  59   2                  P2=(P2&0x1f)|0xc0;
+  60   2                  break;
+  61   2              case 7:
+  62   2                  P2=(P2&0x1f)|0xe0;
+  63   2                  break;
+  64   2          }
+  65   1      }
+  66           
+  67          void quiet()
+  68          {
+  69   1          InitHC138(5);
+  70   1          P0=0x00;
+  71   1          InitHC138(4);
+  72   1          P0=0xff;
+  73   1          Init_DS1302_Param();
+  74   1      }
+  75           
+  76          void delay(unsigned char t)
+  77          {
+  78   1          while(t--);
+  79   1      }
+  80           
+  81          void delaySMG(unsigned char t)
+  82          {
+  83   1          while(t--);
+  84   1      }
+  85           
+  86          void SMGshow(unsigned char pos,unsigned char dat)
+  87          {
+  88   1          InitHC138(6);
+  89   1          P0=0xff;
+  90   1          InitHC138(6);
+  91   1          P0=0x01<<pos;
+  92   1          InitHC138(7);
+  93   1          P0=dat;
+  94   1          delaySMG(500);
+  95   1      }
+  96           
+  97          //#=================================
+  98           
+  99          void start()
+ 100          {
+ 101   1          TMOD=0x01;
+ 102   1          TH0=(65535-50000)/256;
+ 103   1          TL0=(65535-50000)%256;
+ 104   1          ET0=1;
+ 105   1          EA=1;
+ 106   1          TR0=1;
+ 107   1      }
+ 108           
+ 109           
+ 110          void service() interrupt 1
+ 111          {
+ 112   1          TH0=(65535-50000)/256;
+ 113   1          TL0=(65535-50000)%256;
+ 114   1          Read_DS1302_Time();
+ 115   1          read();
+ 116   1          if(state==0x10)
+C51 COMPILER V9.54   MAIN                                                                  03/08/2026 00:07:16 PAGE 3   
+
+ 117   1          {
+ 118   2              l++;
+ 119   2              if(l==2)
+ 120   2              {
+ 121   3                  l=0;
+ 122   3                  InitHC138(4);
+ 123   3                  L3=~L3;
+ 124   3              }
+ 125   2          }
+ 126   1          if(flag==1)
+ 127   1          {
+ 128   2              j++;
+ 129   2              if(mode%2==0)
+ 130   2              {
+ 131   3                  state=0x10;
+ 132   3              }
+ 133   2              InitHC138(5);
+ 134   2              P0=state;
+ 135   2              if(j==100)
+ 136   2              {
+ 137   3                  flag=0;
+ 138   3                  j=0;
+ 139   3                  InitHC138(4);
+ 140   3                  L1=1;
+ 141   3                  L3=1;
+ 142   3              }
+ 143   2              InitHC138(5);
+ 144   2              state=0x00;
+ 145   2              P0=state;
+ 146   2          }
+ 147   1      }
+ 148           
+ 149          void read()
+ 150          {
+ 151   1          unsigned char LSB,MSB;
+ 152   1          init_ds18b20();
+ 153   1          Write_DS18B20(0xcc);   
+ 154   1          Write_DS18B20(0x44);
+ 155   1          delay(1000);
+ 156   1          init_ds18b20();
+ 157   1          Write_DS18B20(0xcc);
+ 158   1          Write_DS18B20(0xbe);    
+ 159   1          LSB=Read_DS18B20();
+ 160   1          MSB=Read_DS18B20();
+ 161   1          temp=MSB;
+ 162   1          temp=(temp<<8)|LSB;
+ 163   1          if((temp&0xf800)==0x0000)
+ 164   1          {
+ 165   2              temp>>=4;
+ 166   2              temp=temp*10;
+ 167   2              temp=temp+(LSB&0x0f)*0.625;
+ 168   2          }
+ 169   1          if(mode%2==1)
+ 170   1          {
+ 171   2              if((10*canshu)<=temp)
+ 172   2              {
+ 173   3                  InitHC138(5);
+ 174   3                  state=0x10;
+ 175   3                  P0=state;
+ 176   3              }
+ 177   2              else
+ 178   2              {
+C51 COMPILER V9.54   MAIN                                                                  03/08/2026 00:07:16 PAGE 4   
+
+ 179   3                  InitHC138(5);
+ 180   3                  state=0x00;
+ 181   3                  P0=state;
+ 182   3                  InitHC138(4);
+ 183   3                  L3=1;
+ 184   3              }
+ 185   2          }
+ 186   1      }
+ 187           
+ 188          void Init_DS1302_Param()
+ 189          {
+ 190   1          unsigned char i;
+ 191   1          Write_Ds1302_Byte(0x8E,0x00); 
+ 192   1          for(i = 0; i < 7; i++)        
+ 193   1          {
+ 194   2            Write_Ds1302_Byte(WRITE_RTC_ADDR[i],TIME[i]);
+ 195   2          }
+ 196   1          Write_Ds1302_Byte(0x8E,0x80); 
+ 197   1      }
+ 198           
+ 199          void Read_DS1302_Time()
+ 200          {
+ 201   1          sec = Read_Ds1302_Byte(0x81);
+ 202   1          min = Read_Ds1302_Byte(0x83);
+ 203   1          hour = Read_Ds1302_Byte(0x85); 
+ 204   1          if(min==0&&sec==0)
+ 205   1          {
+ 206   2              InitHC138(4);
+ 207   2              L1=0;
+ 208   2              flag=1;
+ 209   2          }
+ 210   1      }
+ 211           
+ 212          void way()
+ 213          {
+ 214   1          if(m==1)
+ 215   1          {
+ 216   2              read();
+ 217   2              display(1);
+ 218   2          }
+ 219   1          if(m==2)
+ 220   1          {
+ 221   2              Read_DS1302_Time();
+ 222   2              display(21);
+ 223   2          }
+ 224   1          if(m==3)
+ 225   1          {
+ 226   2              display(3);
+ 227   2          }
+ 228   1      }
+ 229           
+ 230          void display(unsigned char m)
+ 231          {
+ 232   1          switch(m)
+ 233   1          {
+ 234   2              case 1:
+ 235   2                  SMGshow(1,SMGnodot[1]);
+ 236   2                  SMGshow(5,SMGnodot[temp/100]);
+ 237   2                  SMGshow(6,SMGdot[(temp/10)%10]);
+ 238   2                  SMGshow(7,SMGnodot[temp%10]);
+ 239   2                  break;
+ 240   2              case 21:
+C51 COMPILER V9.54   MAIN                                                                  03/08/2026 00:07:16 PAGE 5   
+
+ 241   2                  SMGshow(1,SMGnodot[2]);
+ 242   2                  SMGshow(3,SMGnodot[hour >> 4]);
+ 243   2                  SMGshow(4,SMGnodot[hour & 0x0f]);
+ 244   2                  SMGshow(5,SMGnodot[0]);
+ 245   2                  SMGshow(6,SMGnodot[min >> 4]);
+ 246   2                  SMGshow(7,SMGnodot[min & 0x0f]);
+ 247   2                  break;
+ 248   2              case 22:
+ 249   2                  SMGshow(1,SMGnodot[2]);
+ 250   2                  SMGshow(3,SMGnodot[min >> 4]);
+ 251   2                  SMGshow(4,SMGnodot[min & 0x0f]);
+ 252   2                  SMGshow(5,SMGnodot[0]);
+ 253   2                  SMGshow(6,SMGnodot[(sec >> 4) & 0x07]);
+ 254   2                  SMGshow(7,SMGnodot[sec & 0x0f]);
+ 255   2                  break;    
+ 256   2              case 3:
+ 257   2                  SMGshow(1,SMGnodot[3]);
+ 258   2                  SMGshow(6,SMGnodot[canshu/10]);
+ 259   2                  SMGshow(7,SMGnodot[canshu%10]);
+ 260   2                  break;
+ 261   2          }
+ 262   1      }
+ 263           
+ 264           
+ 265          void scankey()
+ 266          {
+ 267   1          C3=0;C4=1;
+ 268   1          R3=1;R4=1;
+ 269   1          if(R4==0)//S12
+ 270   1          {
+ 271   2              delay(100);
+ 272   2              if(R4==0)
+ 273   2              {
+ 274   3                  m++;
+ 275   3                  while(R4==0)
+ 276   3                  {
+ 277   4                      display(m);
+ 278   4                  }
+ 279   3                  if(m==4)
+ 280   3                  {
+ 281   4                      m=1;
+ 282   4                  }
+ 283   3              }
+ 284   2          }
+ 285   1          if(R3==0)//s13
+ 286   1          {
+ 287   2              delay(100);
+ 288   2              if(R3==0)
+ 289   2              {
+ 290   3                  mode++;
+ 291   3                  if(mode%2==1){
+ 292   4                      InitHC138(4);
+ 293   4                      L2=0;
+ 294   4                  }
+ 295   3                  else
+ 296   3                      InitHC138(4);
+ 297   3                      L2=1;
+ 298   3              }
+ 299   2          }
+ 300   1          C3=1;C4=0;
+ 301   1          if(R4==0)//s16
+ 302   1          {
+C51 COMPILER V9.54   MAIN                                                                  03/08/2026 00:07:16 PAGE 6   
+
+ 303   2              delay(100);
+ 304   2              if(R4==0)
+ 305   2              {
+ 306   3                  canshu++;
+ 307   3                  while(R4==0)
+ 308   3                  {
+ 309   4                      display(3);
+ 310   4                  }
+ 311   3                  if(canshu>=99)
+ 312   3                  {
+ 313   4                      canshu=99;
+ 314   4                  }
+ 315   3              }
+ 316   2          }
+ 317   1          if(R3==0)//s17
+ 318   1          {
+ 319   2              delay(100);
+ 320   2              if(R3==0)
+ 321   2              {
+ 322   3                  if(m==3){
+ 323   4                        canshu--;
+ 324   4                        if(canshu<=10)
+ 325   4                        {
+ 326   5                            canshu=10;
+ 327   5                        }
+ 328   4                        while(R3==0)
+ 329   4                        {
+ 330   5                            display(3);
+ 331   5                        }
+ 332   4                  }
+ 333   3                  else if(m==2)
+ 334   3                  {
+ 335   4                      while(R3==0)
+ 336   4                      {
+ 337   5                          Read_DS1302_Time();
+ 338   5                          display(22);
+ 339   5                      }
+ 340   4                      display(21);
+ 341   4                  }
+ 342   3                  
+ 343   3              }
+ 344   2          }
+ 345   1          
+ 346   1      }
+ 347           
+ 348          void main()
+ 349          {
+ 350   1          quiet();
+ 351   1          init_ds18b20();
+ 352   1          start();
+ 353   1          while(1)
+ 354   1          {
+ 355   2              scankey();
+ 356   2              way();
+ 357   2          }
+ 358   1      }
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =   1045    ----
+   CONSTANT SIZE    =      7    ----
+   XDATA SIZE       =   ----    ----
+C51 COMPILER V9.54   MAIN                                                                  03/08/2026 00:07:16 PAGE 7   
+
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =     45       2
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)
